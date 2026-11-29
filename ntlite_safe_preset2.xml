@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
-<Preset isAutoSaved="false" xmlns="urn:schemas-nliteos-com:pn.v1">
-	<Date>11/28/2026 09:57:02</Date>
+<Preset isAutoSaved="true" xmlns="urn:schemas-nliteos-com:pn.v1">
+	<Date>11/29/2026 14:16:41</Date>
 	<AppInfo>
 		<Version>2025.8.10552</Version>
 		<Licensed>Yes</Licensed>
@@ -8,8 +8,8 @@
 		<Host>Windows 11 Professional 23H2 x64 - 10.0.22631.2861 (zh-CN)</Host>
 	</AppInfo>
 	<ImageInfo>
-		<Version mode="offline">Windows 11 Professional 23H2 x64 - 10.0.22631.2861 (zh-CN)</Version>
-		<GUID>242564b2</GUID>
+		<Version mode="offline">Windows 11 Professional 23H2 x64 - 10.0.22631.4169 (zh-CN)</Version>
+		<GUID>1da85877</GUID>
 	</ImageInfo>
 	<RemoveComponents AppRemovalMode="DISM">
 		<c>accessibility_cursors '鼠标指针 (轻松访问工具)'</c>
@@ -22,8 +22,11 @@
 		<c>clipchamp.clipchamp 'Clipchamp'</c>
 		<c>clouddesktop '云桌面'</c>
 		<c>clouddownload 'Windows Recovery(WinRE) - 云下载'</c>
+		<c>cloudnotifications 'Cloud Notifications(云通知)'</c>
 		<c>copilotpwa 'Windows Copilot (InboxApp)'</c>
+		<c>cursors '鼠标指针'</c>
 		<c>desktopimgdownldr '桌面图片下载器'</c>
+		<c>directml '直接机器学习 (DirectML)'</c>
 		<c>driver_c_fdc.inf</c>
 		<c>driver_c_floppydisk.inf</c>
 		<c>driver_c_modem.inf</c>
@@ -194,6 +197,7 @@
 		<c>frameservernet '网络摄像机来源'</c>
 		<c>gameexplorer '游戏资源管理器'</c>
 		<c>gameinputsvc 'GameInput Service(游戏输入服务)'</c>
+		<c>gamingperipherals '游戏周边(Xbox GIP)'</c>
 		<c>help 'Windows 帮助内容'</c>
 		<c>hwsupport_floppy '软盘'</c>
 		<c>hwsupport_modemsettings 'Shared modem settings (mdmgl*.inf)(共享调制解调器)'</c>
@@ -451,7 +455,6 @@
 		<c>microsoft.549981c3f5f10 'Cortana'</c>
 		<c>microsoft.bingnews 'Microsoft News'</c>
 		<c>microsoft.bingweather 'MSN Weather'</c>
-		<c>microsoft.desktopappinstaller 'App Installer'</c>
 		<c>microsoft.ecapp '目视控制'</c>
 		<c>microsoft.gamingapp 'Xbox 应用'</c>
 		<c>microsoft.gethelp 'Get Help'</c>
@@ -473,6 +476,7 @@
 		<c>microsoft.todos 'Microsoft To Do'</c>
 		<c>microsoft.webmediaextensions 'Web Media Extensions'</c>
 		<c>microsoft.windows.callingshellapp '通话'</c>
+		<c>microsoft.windows.capturepicker '截图选择器'</c>
 		<c>microsoft.windows.narratorquickstart '讲述人'</c>
 		<c>microsoft.windows.photos 'Microsoft Photos'</c>
 		<c>microsoft.windowsalarms 'Windows Clock'</c>
@@ -512,6 +516,7 @@
 		<c>playready</c>
 		<c>pushtoinstall 'Windows PushToInstall 服务'</c>
 		<c>pwdless 'Intelligent Passwordless task(智能无密码任务)'</c>
+		<c>rasauto '远程访问自动拨号管理器(RasAuto服务)'</c>
 		<c>rdpserver '远程桌面服务器'</c>
 		<c>rdpserverlic '远程桌面授权'</c>
 		<c>remoteassistance '远程协助'</c>
@@ -521,6 +526,8 @@
 		<c>retaildemo '零售演示内容'</c>
 		<c>screensavers '屏保'</c>
 		<c>skypeortc 'Skype ORTC'</c>
+		<c>speechtts '语音 TTS'</c>
+		<c>startexperiencesapp 'Start Experiences (InboxApp)'</c>
 		<c>stepsrecorder '步骤记录器'</c>
 		<c>sustainabilityservice '可持续发展服务（Sustainability Service）'</c>
 		<c>targetedcontent32 'Targeted Content service(定向内容服务) - 32-位'</c>
@@ -529,8 +536,10 @@
 		<c>tftpclient 'TFTP 客户端'</c>
 		<c>voiceaccess '语音访问'</c>
 		<c>wallet '钱包服务'</c>
+		<c>winai 'Windows AI 机器学习'</c>
 		<c>winsat 'Windows 系统评估工具 (WinSAT)'</c>
 		<c>xbox 'Xbox - 核心'</c>
+		<c>zipfolder 'Zip 与 Cab 文件夹'</c>
 	</RemoveComponents>
 	<Compatibility protectHidden="true">
 		<ComponentFeatures>
@@ -590,13 +599,12 @@
 		</MachineDrivers>
 	</Compatibility>
 	<Features>
-		<Feature name="Printing-PrintToPDFServices-Features">true</Feature>
-		<Feature name="Printing-XPSServices-Features">false</Feature>
+		<Feature name="SearchEngine-Client-Package">false</Feature>
 	</Features>
 	<Packages>
 		<Options>
 			<CleanHotfixedLeftovers>1</CleanHotfixedLeftovers>
-			<OptimizeAppX>false</OptimizeAppX>
+			<OptimizeAppX>true</OptimizeAppX>
 			<UpdateBootManager>false</UpdateBootManager>
 		</Options>
 	</Packages>
@@ -642,14 +650,7 @@
 				<Tweak name=".jpg\PhotoViewer.FileAssoc.Tiff">PhotoViewer.FileAssoc.Tiff</Tweak>
 			</TweakGroup>
 			<TweakGroup name="Privacy">
-				<Tweak name="Windows Search\AllowCortana">0</Tweak>
-				<Tweak name="Search\DeviceHistoryEnabled">0</Tweak>
-				<Tweak name="Search\HistoryViewEnabled">0</Tweak>
-				<Tweak name="Advanced\ShowCortanaButton">0</Tweak>
-				<Tweak name="WindowsCopilot\TurnOffWindowsCopilot">1</Tweak>
 				<Tweak name="DataCollection\AllowTelemetry">0</Tweak>
-				<Tweak name="System\AllowClipboardHistory">0</Tweak>
-				<Tweak name="Rules\NumberOfSIUFInPeriod">0</Tweak>
 				<Tweak name="Privacy\TailoredExperiencesWithDiagnosticDataEnabled">0</Tweak>
 				<Tweak name="TIPC\Enabled">0</Tweak>
 				<Tweak name="Windows Search\AllowCloudSearch">0</Tweak>
