@@ -225,6 +225,11 @@ $scripts = @(
 	{
 		reg.exe add "HKLM\SYSTEM\CurrentControlSet\Control\BitLocker" /v "PreventDeviceEncryption" /t REG_DWORD /d 1 /f;
 	};
+	{
+		# 插电状态下关闭 PCIe 链接状态深度断连节电 (ASPM Off on AC)，杜绝特定主板/笔记本网卡与 NVMe 唤醒时序错乱引发的随机 DMA 蓝屏
+		powercfg.exe /setacvalueindex SCHEME_CURRENT 501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a576df5 0;
+		powercfg.exe /setactive SCHEME_CURRENT;
+	};
 );
 
 &amp; {
@@ -374,6 +379,16 @@ $scripts = @(
 
 		$txtAssoc = (cmd.exe /c "assoc .txt 2>nul");
 		$report.Add("[关联测试] .txt 扩展名关联项: $txtAssoc");
+
+		try {
+			$ciCfg = Get-ItemProperty -LiteralPath 'Registry::HKLM\SYSTEM\CurrentControlSet\Control\CI\Config' -ErrorAction SilentlyContinue;
+			$storCfg = Get-ItemProperty -LiteralPath 'Registry::HKLM\SYSTEM\CurrentControlSet\Control\StorPort' -ErrorAction SilentlyContinue;
+			$hvciCfg = Get-ItemProperty -LiteralPath 'Registry::HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' -ErrorAction SilentlyContinue;
+			$blockVal = if ($null -ne $ciCfg.VulnerableDriverBlocklistEnable) { $ciCfg.VulnerableDriverBlocklistEnable } else { '默认' };
+			$hmbVal   = if ($null -ne $storCfg.HmbAllocationPolicy) { $storCfg.HmbAllocationPolicy } else { '默认' };
+			$hvciVal  = if ($hvciCfg -and $hvciCfg.Enabled -eq 1) { '已启用 (硬件页表强隔离)' } else { '标准兼容模式' };
+			$report.Add("[内核加固] 漏洞驱动黑名单: $blockVal | NVMe-HMB防越界策略: $hmbVal | HVCI内存完整性: $hvciVal");
+		} catch {}
 
 		$crashCount = 0;
 		$dcomCount = 0;
