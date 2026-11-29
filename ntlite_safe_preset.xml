@@ -186,15 +186,7 @@
 		<c>driver_mdmzyxlg.inf</c>
 		<c>driver_modemcsa.inf</c>
 		<c>driver_perceptionsimulationheadset.inf</c>
-		<c>driver_rdpbus.inf</c>
 		<c>driver_tape.inf</c>
-		<c>driver_termbus.inf</c>
-		<c>driver_termkbd.inf</c>
-		<c>driver_termmou.inf</c>
-		<c>driver_ts_generic.inf</c>
-		<c>driver_tsgenericusbdriver.inf</c>
-		<c>driver_tsprint.inf</c>
-		<c>driver_tsusbhubfilter.inf</c>
 		<c>dvdplay 'DVD 播放'</c>
 		<c>easeofaccessthemes '轻松访问主题'</c>
 		<c>edgeupdate 'Microsoft Edge Update'</c>
