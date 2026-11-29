@@ -200,17 +200,15 @@ Write-Host "   当前系统 : $osCaption" -ForegroundColor Gray
 Write-Host "   处理器   : $cpuName" -ForegroundColor Gray
 Write-Host "   虚拟化态 : $(if ($hypervisorPresent) { 'Hypervisor 已激活运行中' } elseif ($virtFwEnabled) { 'BIOS 已开启虚拟化 (VT-x/AMD-V 就绪)' } else { 'BIOS 未开启虚拟化或处于虚拟机无嵌套环境' })" -ForegroundColor Gray
 
-# 扫描最近 5 条 BugCheck 1001 蓝屏事件
+# 扫描最近 3 条 System Event ID 1001 蓝屏/系统错误报告详细记录（输出完整 TimeCreated 与 Message）
 try {
-    $bugChecks = @(Get-WinEvent -FilterHashtable @{LogName='System'; Id=1001; ProviderName='Microsoft-Windows-WER-SystemErrorReporting'} -MaxEvents 5 -ErrorAction SilentlyContinue)
+    $bugChecks = @(Get-WinEvent -FilterHashtable @{LogName='System'; Id=1001} -MaxEvents 3 -ErrorAction SilentlyContinue)
     if ($bugChecks.Count -gt 0) {
-        Write-Host "   [发现蓝屏记录] 最近 $($bugChecks.Count) 次系统蓝屏摘要:" -ForegroundColor Magenta
-        foreach ($bc in $bugChecks) {
-            $firstLine = ($bc.Message -split '\r?\n')[0]
-            Write-Host "     - [$($bc.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss'))] $firstLine" -ForegroundColor Yellow
-        }
+        Write-Host "   [发现蓝屏/错误报告记录] 最近 $($bugChecks.Count) 条 Event ID 1001 完整详情:" -ForegroundColor Magenta
+        $formattedEvents = ($bugChecks | Select-Object TimeCreated, Message | Format-List | Out-String).Trim()
+        Write-Host $formattedEvents -ForegroundColor Yellow
     } else {
-        Write-Host "   [蓝屏记录] 系统日志近期未检索到 BugCheck 1001 转储事件。" -ForegroundColor Green
+        Write-Host "   [蓝屏记录] 系统日志近期未检索到 Event ID 1001 蓝屏报告事件。" -ForegroundColor Green
     }
 } catch {}
 
@@ -256,36 +254,26 @@ $modeChoice = Read-ChoiceWithTimeout -PromptText "请输入对应数字 [1 / 2 /
 # ----------------- [1/6] 内核 ELAM 引导链与 S4 休眠电源状态修复 -----------------
 Write-Host "`n[加固 1/6] 正在修复内核 ELAM 引导策略与休眠电源状态..." -ForegroundColor Cyan
 
-# 修复旧版精简非法的 EarlyLaunch DriverLoadPolicy=8 (越界值会在 VBS/休眠唤醒 winresume.efi 校验时触发蓝屏)
-$earlyLaunchKey = "HKLM:\SYSTEM\CurrentControlSet\Control\EarlyLaunch"
-if (Test-Path -LiteralPath $earlyLaunchKey) {
-    $curPolicy = (Get-ItemProperty -LiteralPath $earlyLaunchKey -Name "DriverLoadPolicy" -ErrorAction SilentlyContinue).DriverLoadPolicy
-    if ($null -ne $curPolicy -and $curPolicy -notin @(1, 2, 3, 7)) {
-        $null = Set-RegDwordSafe -RegPath "HKLM\SYSTEM\CurrentControlSet\Control\EarlyLaunch" -Name "DriverLoadPolicy" -Value 3
-        Write-Host "   [已修复] EarlyLaunch\DriverLoadPolicy 从非法值 $curPolicy 恢复为标准值 3。" -ForegroundColor Green
-    } else {
-        $null = Set-RegDwordSafe -RegPath "HKLM\SYSTEM\CurrentControlSet\Control\EarlyLaunch" -Name "DriverLoadPolicy" -Value 3
-        Write-Host "   [已锁定] EarlyLaunch\DriverLoadPolicy = 3 (标准内核引导校验策略)。" -ForegroundColor Green
-    }
-}
-
-# 检查 WdBoot ELAM 引导桩（WinDefend 禁用时 WdBoot 引导完即刻卸载占 0 内存，强改 Start=4 易引发安全唤醒校验蓝屏）
-$wdBootSys = Join-Path $env:SystemRoot "System32\drivers\WdBoot.sys"
-if ((Test-Path -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\WdBoot") -and (Test-Path -LiteralPath $wdBootSys -PathType Leaf)) {
-    $wdBootStart = (Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\WdBoot" -Name "Start" -ErrorAction SilentlyContinue).Start
-    if ($wdBootStart -ne 0) {
-        $null = Set-RegDwordSafe -RegPath "HKLM\SYSTEM\CurrentControlSet\Services\WdBoot" -Name "Start" -Value 0
-        Write-Host "   [已修复] WdBoot ELAM 引导驱动 Start 从 $wdBootStart 恢复为 0 (防止休眠/VBS唤醒蓝屏)。" -ForegroundColor Green
-    }
-}
-
-# 关闭混合快速启动 (HiberbootEnabled=0)，消除长期伪关机累积驱动脏态引发的 0x9F / 0xA0 蓝屏（保留干净真休眠）
-$null = Set-RegDwordSafe -RegPath "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" -Name "HiberbootEnabled" -Value 0
-if (Test-Path -LiteralPath (Join-Path $env:SystemDrive "\hiberfil.sys") -ErrorAction SilentlyContinue) {
-    $null = & powercfg.exe /hibernate /type full 2>&1
-    Write-Host "   [已加固] 已关闭混合快速启动 (Hiberboot=0)，并将休眠镜像设为完整模式 (Full) 防内存页截断。" -ForegroundColor Green
+# 1. 将休眠文件设为 100% 完整模式（根治高内存占用下休眠写盘溢出 0xA0 蓝屏）
+$hiberOut = & powercfg.exe /hibernate /type full 2>&1
+if ($LASTEXITCODE -eq 0) {
+    Write-Host "   [已设置] 休眠文件已设为 100% 完整模式 (powercfg /hibernate /type full)。" -ForegroundColor Green
 } else {
-    Write-Host "   [已加固] 已关闭混合快速启动 (Hiberboot=0)。" -ForegroundColor Green
+    Write-Host "   [提示] 当前机器未启用休眠或不支持休眠文件调整，跳过休眠大小变更。" -ForegroundColor DarkGray
+}
+
+# 2. 关闭关机时的混合快速启动，避免驱动脏态累积（不影响正常使用“休眠”）
+$null = & reg.exe add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v HiberbootEnabled /t REG_DWORD /d 0 /f 2>&1
+Write-Host "   [已关闭] 混合快速启动已关闭 (HiberbootEnabled = 0，保留干净真休眠)。" -ForegroundColor Green
+
+# 3. 恢复官方标准内核早启策略 DriverLoadPolicy = 3（修正旧版越界值 8）
+$null = & reg.exe add "HKLM\SYSTEM\CurrentControlSet\Control\EarlyLaunch" /v DriverLoadPolicy /t REG_DWORD /d 3 /f 2>&1
+Write-Host "   [已锁定] 内核早启策略已设为官方标准值 (EarlyLaunch\DriverLoadPolicy = 3)。" -ForegroundColor Green
+
+# 4. 若系统存在 WdBoot.sys，恢复其内核引导握手状态 Start = 0
+if (Test-Path -LiteralPath "$env:SystemRoot\System32\drivers\WdBoot.sys") {
+    $null = & reg.exe add "HKLM\SYSTEM\CurrentControlSet\Services\WdBoot" /v Start /t REG_DWORD /d 0 /f 2>&1
+    Write-Host "   [已恢复] 检测到 WdBoot.sys，已恢复内核引导握手状态 (Services\WdBoot Start = 0)。" -ForegroundColor Green
 }
 
 # ----------------- [2/6] 内核池防越界、漏洞驱动黑名单与 IOMMU-DMA 隔离 -----------------
