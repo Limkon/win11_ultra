@@ -189,6 +189,7 @@
 		<c>driver_tape.inf</c>
 		<c>dvdplay 'DVD 播放'</c>
 		<c>easeofaccessthemes '轻松访问主题'</c>
+		<c>edgeupdate 'Microsoft Edge Update'</c>
 		<c>flipgridpwa 'Flipgrid PWA (InboxApp)'</c>
 		<c>frameservernet '网络摄像机来源'</c>
 		<c>gameexplorer '游戏资源管理器'</c>
@@ -480,10 +481,12 @@
 		<c>microsoft.windowscommunicationsapps 'Mail and Calendar'</c>
 		<c>microsoft.windowsfeedbackhub 'Feedback Hub'</c>
 		<c>microsoft.windowsmaps 'Windows Maps'</c>
+		<c>microsoft.windowsnotepad 'Notepad'</c>
 		<c>microsoft.windowssoundrecorder 'Windows Voice Recorder'</c>
 		<c>microsoft.windowsstore 'Windows 商店'</c>
 		<c>microsoft.windowsterminal 'Windows 终端'</c>
 		<c>microsoft.xbox.tcui 'Xbox TCUI'</c>
+		<c>microsoft.xboxgamecallableui 'Xbox Game UI'</c>
 		<c>microsoft.xboxgameoverlay 'Xbox Game Bar Plugin'</c>
 		<c>microsoft.xboxgamingoverlay 'Xbox Game Bar'</c>
 		<c>microsoft.xboxidentityprovider 'Xbox Identity Provider'</c>
