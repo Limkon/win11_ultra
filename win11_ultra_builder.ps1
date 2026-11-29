@@ -1,6 +1,6 @@
 ﻿# ==============================================================================
 #  Windows 10/11 Ultra Builder - 自动化全功能完整版
-#  生成时间: 2026-11-28 11:59:31 UTC
+#  生成时间: 2026-11-29 03:37:23 UTC
 #  构建流水线: GitHub Actions (workflow_dispatch)
 # ==============================================================================
 
@@ -2076,11 +2076,9 @@ if ($global:trimMode -eq "2") {
     # --------------------------------------------------------------------------
     Write-Host ">>> [极限压榨模式] 正在精简 DriverStore 非关键总线驱动 (已锁定保护打印驱动)..." -ForegroundColor Yellow
 
-    # 剔除了所有 prn* 及扫描仪驱动，仅清理真正冗余的虚拟总线
+    # 剔除了所有 prn*、扫描仪及蓝牙/根枚举总线驱动 (rdpbus/tdibth)，仅清理纯第三方虚拟网卡残留，防止休眠电源 IRP 蓝屏
     $patternsToRemove = @(
-        'tapdrv*',
-        'rdpbus.inf*',
-        'tdibth.inf*'
+        'tapdrv*'
     )
 
     if (Test-Path -LiteralPath $driverRepo) {
@@ -2569,9 +2567,16 @@ if ($LASTEXITCODE -ne 0) {
 
 $offlineControlSets = Get-OfflineControlSets -SystemHiveMount 'zSYSTEM'
 
-Write-Host "Configuring Kernel ELAM & EarlyLaunch bypass..." -ForegroundColor Yellow
+Write-Host "Ensuring healthy Kernel ELAM & S4 Hibernation power state..." -ForegroundColor Yellow
 foreach ($cs in $offlineControlSets) {
-    $null = Invoke-RegSilent @('add', "HKLM\zSYSTEM\$cs\Control\EarlyLaunch", '/v', 'DriverLoadPolicy', '/t', 'REG_DWORD', '/d', '8', '/f')
+    # 恢复官方标准 ELAM 策略值 3（修正旧版越界值 8，防止开启 VBS/HVCI 时从休眠 winresume.efi 唤醒触发内核校验蓝屏）
+    if (Test-OfflineRegValue -SubKey "zSYSTEM\$cs\Control\EarlyLaunch" -ValueName 'DriverLoadPolicy') {
+        $null = Invoke-RegSilent @('add', "HKLM\zSYSTEM\$cs\Control\EarlyLaunch", '/v', 'DriverLoadPolicy', '/t', 'REG_DWORD', '/d', '3', '/f')
+    }
+    # 关闭混合快速启动 (HiberbootEnabled=0)，避免长期伪关机累积驱动脏态引发 0x9F/0xA0 休眠蓝屏（不影响手动执行真休眠）
+    if (Test-OfflineRegKey -SubKey "zSYSTEM\$cs\Control\Session Manager\Power") {
+        $null = Invoke-RegSilent @('add', "HKLM\zSYSTEM\$cs\Control\Session Manager\Power", '/v', 'HiberbootEnabled', '/t', 'REG_DWORD', '/d', '0', '/f')
+    }
 }
 
 Write-Host "Bypassing system requirements(on the system image):"
@@ -2677,9 +2682,16 @@ $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Policies\Microsoft\Windows Def
 $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Policies\Microsoft\Windows Defender', '/v', 'DisableAntiVirus', '/t', 'REG_DWORD', '/d', '1', '/f')
 $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection', '/v', 'DisableBehaviorMonitoring', '/t', 'REG_DWORD', '/d', '1', '/f')
 $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Microsoft\Windows Defender\Features', '/v', 'TamperProtection', '/t', 'REG_DWORD', '/d', '0', '/f')
-$defenderServices = @("SecurityHealthService", "WinDefend", "WdNisSvc", "WdNisDrv", "WdFilter", "Sense", "WdBoot")
+# 仅禁用用户态服务与网络检查驱动；保留 Start=0 的内核 ELAM 引导桩 WdBoot（WinDefend 禁用后其引导完即刻卸载占 0 内存，强改 4 易在 VBS/休眠唤醒时触发蓝屏）
+$defenderServices = @("SecurityHealthService", "WinDefend", "WdNisSvc", "WdNisDrv", "WdFilter", "Sense")
 foreach ($svc in $defenderServices) {
     $null = Set-OfflineServiceStart -ServiceName $svc -StartType 4
+}
+if (Test-OfflineRegKey -SubKey 'zSYSTEM\ControlSet001\Services\WdBoot') {
+    $wdBootSys = Join-Path $scratchDir "Windows\System32\drivers\WdBoot.sys"
+    if (Test-Path -LiteralPath $wdBootSys -PathType Leaf) {
+        $null = Set-OfflineServiceStart -ServiceName 'WdBoot' -StartType 0
+    }
 }
 
 $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer', '/v', 'SettingsPageVisibility', '/t', 'REG_SZ', '/d', 'hide:virus;windowsupdate', '/f')

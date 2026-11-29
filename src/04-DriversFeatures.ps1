@@ -40,11 +40,9 @@ if ($global:trimMode -eq "2") {
     # --------------------------------------------------------------------------
     Write-Host ">>> [极限压榨模式] 正在精简 DriverStore 非关键总线驱动 (已锁定保护打印驱动)..." -ForegroundColor Yellow
 
-    # 剔除了所有 prn* 及扫描仪驱动，仅清理真正冗余的虚拟总线
+    # 剔除了所有 prn*、扫描仪及蓝牙/根枚举总线驱动 (rdpbus/tdibth)，仅清理纯第三方虚拟网卡残留，防止休眠电源 IRP 蓝屏
     $patternsToRemove = @(
-        'tapdrv*',
-        'rdpbus.inf*',
-        'tdibth.inf*'
+        'tapdrv*'
     )
 
     if (Test-Path -LiteralPath $driverRepo) {
