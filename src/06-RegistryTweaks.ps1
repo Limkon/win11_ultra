@@ -229,14 +229,42 @@ if ($global:removedAppxExeNames -and $global:removedAppxExeNames.Count -gt 0) {
     }
 }
 
+# 辅助探测：检测目标映像中现代版 Notepad / Paint / Photos / Terminal / XboxGameBar 是否已被移除
+$winAppsOfflineRoot = Join-Path $scratchDir "Program Files\WindowsApps"
+function Test-OfflineModernAppPresent {
+    param([string]$PackagePrefix)
+    if (-not (Test-Path -LiteralPath $winAppsOfflineRoot)) { return $false }
+    $hit = Get-ChildItem -LiteralPath $winAppsOfflineRoot -Filter "$PackagePrefix*" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+    return ($null -ne $hit)
+}
+
+$hasUwpNotepad  = Test-OfflineModernAppPresent -PackagePrefix 'Microsoft.WindowsNotepad_'
+$hasUwpPaint    = Test-OfflineModernAppPresent -PackagePrefix 'Microsoft.Paint_'
+$hasUwpPhotos   = Test-OfflineModernAppPresent -PackagePrefix 'Microsoft.Windows.Photos_'
+$hasUwpTerminal = Test-OfflineModernAppPresent -PackagePrefix 'Microsoft.WindowsTerminal_'
+$hasXboxOverlay = Test-OfflineModernAppPresent -PackagePrefix 'Microsoft.XboxGamingOverlay_'
+
+if (-not $hasUwpPaint) {
+    # 移除新版画图后关闭 mspaint.exe 的 UWP 执行别名过滤重定向，防止指向死链报错
+    $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\mspaint.exe', '/v', 'UseFilter', '/t', 'REG_DWORD', '/d', '0', '/f')
+}
+
 # ----------------- 步骤 B: 完整重建 Notepad 与 txtfile 关联链（仅当映像存在经典 notepad.exe） -----------------
 $notepadSys32 = Join-Path $scratchDir "Windows\System32\notepad.exe"
 $notepadWin   = Join-Path $scratchDir "Windows\notepad.exe"
 if ((Test-Path -LiteralPath $notepadSys32 -PathType Leaf) -or (Test-Path -LiteralPath $notepadWin -PathType Leaf)) {
     Write-Host "Rebuilding Notepad and txtfile association chain..." -ForegroundColor Yellow
 
+    if (-not $hasUwpNotepad) {
+        # 关键修复：移除新版 UWP 记事本后，必须关闭 Image File Execution Options\notepad.exe 的 UseFilter 重定向，
+        # 否则双击 txt 或运行 notepad.exe 仍会强行寻找已被删除的 UWP AppExecutionAlias 桩并弹出权限/路径错误！
+        $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\notepad.exe', '/v', 'UseFilter', '/t', 'REG_DWORD', '/d', '0', '/f')
+    }
+
     $classesRoots = @('HKLM\zSOFTWARE\Classes', 'HKLM\zSOFTWARE\WOW6432Node\Classes')
     $notepadCmd   = '%SystemRoot%\System32\notepad.exe %1'
+    $uwpNotepadProgIds = @('AppX4ztfk9wxr86nxmzzq47px0nh0e58b8fw', 'AppX7rm9drdg8sk7vqndwj3sdjw11x96jc0y')
+    $textExts = @('.txt', '.log', '.ini', '.inf', '.ps1', '.bat', '.cmd', '.reg')
 
     foreach ($croot in $classesRoots) {
         $null = Invoke-RegSilent @('add', "$croot\Applications\notepad.exe", '/v', 'FriendlyAppName', '/t', 'REG_SZ', '/d', 'Notepad', '/f')
@@ -246,6 +274,8 @@ if ((Test-Path -LiteralPath $notepadSys32 -PathType Leaf) -or (Test-Path -Litera
         $null = Invoke-RegSilent @('add', "$croot\.txt", '/ve', '/t', 'REG_SZ', '/d', 'txtfile', '/f')
         $null = Invoke-RegSilent @('add', "$croot\.txt", '/v', 'Content Type', '/t', 'REG_SZ', '/d', 'text/plain', '/f')
         $null = Invoke-RegSilent @('add', "$croot\.txt", '/v', 'PerceivedType', '/t', 'REG_SZ', '/d', 'text', '/f')
+        $null = Invoke-RegSilent @('add', "$croot\.log", '/ve', '/t', 'REG_SZ', '/d', 'txtfile', '/f')
+        $null = Invoke-RegSilent @('add', "$croot\.ini", '/ve', '/t', 'REG_SZ', '/d', 'inifile', '/f')
 
         $null = Invoke-RegSilent @('add', "$croot\.txt\ShellNew", '/v', 'NullFile', '/t', 'REG_SZ', '/d', '', '/f')
         $null = Invoke-RegSilent @('add', "$croot\.txt\ShellNew", '/v', 'ItemName', '/t', 'REG_EXPAND_SZ', '/d', '@%SystemRoot%\System32\notepad.exe,-470', '/f')
@@ -263,35 +293,78 @@ if ((Test-Path -LiteralPath $notepadSys32 -PathType Leaf) -or (Test-Path -Litera
         $null = Invoke-RegSilent @('add', "$croot\txtfilelegacy\ShellNew", '/v', 'NullFile', '/t', 'REG_SZ', '/d', '', '/f')
 
         $null = Invoke-RegSilent @('add', "$croot\.txt\OpenWithList\notepad.exe", '/ve', '/t', 'REG_SZ', '/d', '', '/f')
+
+        if (-not $hasUwpNotepad) {
+            foreach ($tex in $textExts) {
+                foreach ($deadPid in $uwpNotepadProgIds) {
+                    $null = Remove-OfflineRegValuePrivileged -SubKey "$croot\$tex\OpenWithProgids" -ValueName $deadPid
+                }
+            }
+        }
     }
-    Write-Host "[完成] Notepad 与 txtfile 关联链重建完毕。" -ForegroundColor Green
+    Write-Host "[完成] Notepad 与 txtfile 关联链重建完毕（经典 Win32 记事本已就绪）。" -ForegroundColor Green
 } else {
     Write-Host "[跳过] 映像中未检测到经典 notepad.exe（可能已由 NTLite 移除），保留现有文本关联。" -ForegroundColor DarkGray
 }
 
-# ----------------- 步骤 C: 注册 Windows 照片查看器（仅当映像确实包含 DLL） -----------------
+# ----------------- 步骤 C: 注册经典 Windows 照片查看器（仅当映像包含 PhotoViewer.dll） -----------------
 $photoViewerDll = Join-Path $scratchDir "Program Files\Windows Photo Viewer\PhotoViewer.dll"
 if (Test-Path -LiteralPath $photoViewerDll -PathType Leaf) {
     $photoViewerCroot = 'HKLM\zSOFTWARE\Microsoft\Windows Photo Viewer\Capabilities'
     $photoViewerResource = '@%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll,-3053'
+    $photoViewerCommand  = '%SystemRoot%\System32\rundll32.exe "%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen %1'
+    $photoViewerExts     = @('.bmp', '.dib', '.gif', '.jpe', '.jpeg', '.jpg', '.jfif', '.png', '.tif', '.tiff', '.ico', '.wdp')
+
+    # 统一绑定到 Win10/11 原生内置完整 ProgID：PhotoViewer.FileAssoc.Tiff（自带 ImageView_Fullscreen 与 DropTarget）
     $null = Invoke-RegSilent @('add', $photoViewerCroot, '/v', 'ApplicationName', '/t', 'REG_EXPAND_SZ', '/d', $photoViewerResource, '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.bmp', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Tiff', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.dib', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Tiff', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.gif', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Tiff', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.jpe', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Jpeg', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.jpeg', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Jpeg', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.jpg', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Jpeg', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.jfif', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Jpeg', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.png', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Png', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.tif', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Tiff', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.tiff', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Tiff', '/f')
+    foreach ($pext in $photoViewerExts) {
+        $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', $pext, '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Tiff', '/f')
+    }
+
+    # 同时补全 PhotoViewer.FileAssoc.Tiff / Jpeg / Png 的打开命令兜底，确保任何调用路径均秒开无错
+    foreach ($pvProg in @('PhotoViewer.FileAssoc.Tiff', 'PhotoViewer.FileAssoc.Jpeg', 'PhotoViewer.FileAssoc.Png')) {
+        $null = Invoke-RegSilent @('add', "HKLM\zSOFTWARE\Classes\$pvProg\shell\open\command", '/ve', '/t', 'REG_EXPAND_SZ', '/d', $photoViewerCommand, '/f')
+        $null = Invoke-RegSilent @('add', "HKLM\zSOFTWARE\Classes\$pvProg\shell\open\DropTarget", '/v', 'Clsid', '/t', 'REG_SZ', '/d', '{FFE2A43C-56B9-4bf5-9A79-CC6D4285608A}', '/f')
+    }
 
     $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Classes\Applications\photoviewer.dll', '/v', 'FriendlyAppName', '/t', 'REG_EXPAND_SZ', '/d', $photoViewerResource, '/f')
-    $photoViewerCommand = 'rundll32.exe "%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen "%1"'
     $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Classes\Applications\photoviewer.dll\shell\open\command', '/ve', '/t', 'REG_EXPAND_SZ', '/d', $photoViewerCommand, '/f')
-    Write-Host "[完成] 已注册映像内存在的 Windows 照片查看器；可在‘打开方式’中选择，不强制覆盖默认应用。" -ForegroundColor Green
+
+    if (-not $hasUwpPhotos) {
+        # 当现代“照片”应用已被移除时，自动将主流图片格式默认关联至经典 Windows 照片查看器，双击图片直接秒开
+        foreach ($imgExt in @('.jpg', '.jpeg', '.jpe', '.jfif', '.png', '.bmp', '.dib', '.gif', '.tif', '.tiff')) {
+            $null = Set-OfflineRegSzPrivileged -SubKey "HKLM\zSOFTWARE\Classes\$imgExt" -ValueName '' -ValueData 'PhotoViewer.FileAssoc.Tiff'
+            $null = Invoke-RegSilent @('add', "HKLM\zSOFTWARE\Classes\$imgExt\OpenWithProgids", '/v', 'PhotoViewer.FileAssoc.Tiff', '/t', 'REG_NONE', '/f')
+        }
+        Write-Host "[完成] 检测到现代‘照片’已移除，已自动将图片默认关联接管至经典 Windows 照片查看器。" -ForegroundColor Green
+    } else {
+        Write-Host "[完成] 已注册经典 Windows 照片查看器；可在‘打开方式’中自由选择。" -ForegroundColor Green
+    }
 } else {
     Write-Host "[跳过] 映像中不存在 Windows Photo Viewer DLL；不写入无效关联。" -ForegroundColor DarkGray
+}
+
+# ----------------- 步骤 D: 终端与 Xbox 游戏录制组件移除后的无感兜底 -----------------
+if (-not $hasUwpTerminal) {
+    # 移除 Windows Terminal 后，强制将控制台默认宿主锁定回系统原生经典 conhost.exe，并屏蔽失效的右键“在终端中打开”扩展
+    $conhostClsid = '{B23D10C0-E52E-411E-9D5B-C09FDF709C7D}'
+    foreach ($userRoot in @('HKLM\zDEFAULT', 'HKLM\zNTUSER')) {
+        $null = Invoke-RegSilent @('add', "$userRoot\Console\%%Startup", '/v', 'DelegationConsole', '/t', 'REG_SZ', '/d', $conhostClsid, '/f')
+        $null = Invoke-RegSilent @('add', "$userRoot\Console\%%Startup", '/v', 'DelegationTerminal', '/t', 'REG_SZ', '/d', $conhostClsid, '/f')
+    }
+    $wtShellExtClsid = '{9F156763-7844-4DC4-B2B1-901F640F5155}'
+    $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked', '/v', $wtShellExtClsid, '/t', 'REG_SZ', '/d', '', '/f')
+    Write-Host "[完成] 检测到 Windows 终端已移除，已无缝切换默认控制台宿主至经典 conhost.exe。" -ForegroundColor Green
+}
+
+if (-not $hasXboxOverlay) {
+    # 移除 Xbox Game Bar 后关闭 GameDVR 捕获触发器，彻底杜绝启动全屏游戏时弹出“你需要新应用才能打开此 ms-gamingoverlay 链接”
+    $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Policies\Microsoft\Windows\GameDVR', '/v', 'AllowGameDVR', '/t', 'REG_DWORD', '/d', '0', '/f')
+    foreach ($userRoot in @('HKLM\zDEFAULT', 'HKLM\zNTUSER')) {
+        $null = Invoke-RegSilent @('add', "$userRoot\System\GameConfigStore", '/v', 'GameDVR_Enabled', '/t', 'REG_DWORD', '/d', '0', '/f')
+        $null = Invoke-RegSilent @('add', "$userRoot\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR", '/v', 'AppCaptureEnabled', '/t', 'REG_DWORD', '/d', '0', '/f')
+    }
+    Write-Host "[完成] 检测到 Xbox Game Bar 已移除，已禁用 GameDVR 拦截弹窗 (无 ms-gamingoverlay 报错)。" -ForegroundColor Green
 }
 
 Write-Host "[方案C-第二轮] 关联链修复完毕，卸载 zSOFTWARE..." -ForegroundColor Yellow

@@ -1,6 +1,6 @@
 ﻿# ==============================================================================
 #  Windows 10/11 Ultra Builder - 自动化全功能完整版
-#  生成时间: 2026-11-29 03:37:23 UTC
+#  生成时间: 2026-11-29 04:21:41 UTC
 #  构建流水线: GitHub Actions (workflow_dispatch)
 # ==============================================================================
 
@@ -15,6 +15,8 @@
 # ==============================================================================
 
 # ----------------- 全局特性静态开关 (作为交互默认值来源) -----------------
+# 是否移除全部现代 UWP/Inbox APP（含商店、终端、新版记事本等一个不留；默认 $false，交互中可选）
+$global:removeAllAppx = $false
 # 是否将最终映像转换为 ESD 极限压缩格式 (默认 $false 关闭，交互中可临时开启)
 $global:enableEsdConversion = $false
 # ------------------------------------------------------------------------
@@ -207,10 +209,10 @@ function Read-StringWithTimeout {
     }
 }
 
-# ----------------- 7. 前置配置 1/5：选择精简制作模式 -----------------
+# ----------------- 7. 前置配置 1/6：选择精简制作模式 -----------------
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Magenta
-Write-Host " [配置 1/5] 请选择精简制作模式 (Trim Mode):" -ForegroundColor Magenta
+Write-Host " [配置 1/6] 请选择精简制作模式 (Trim Mode):" -ForegroundColor Magenta
 Write-Host " [1] 普通精简 (推荐: 极速流畅、稳定平衡、保留组件服务架构)" -ForegroundColor Green
 Write-Host " [2] 极限压榨 (全版本自适应 WinSxS 瘦身 + 注册表物理抹杀服务)" -ForegroundColor Red
 Write-Host "==========================================================" -ForegroundColor Magenta
@@ -224,10 +226,28 @@ if ($trimChoice -eq "2") {
     Write-Host ">>> 已确认: [1] 普通精简模式" -ForegroundColor Green
 }
 
-# ----------------- 8. 前置配置 2/5：选择无人值守引导模式 -----------------
+# ----------------- 7.5 前置配置 2/6：选择现代应用 (AppX/UWP) 清理范围 -----------------
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Magenta
-Write-Host " [配置 2/5] 请选择 Windows 安装引导模式 (Unattend Mode):" -ForegroundColor Magenta
+Write-Host " [配置 2/6] 请选择预装现代应用 (AppX/UWP) 清理策略:" -ForegroundColor Magenta
+Write-Host " [1] 仅卸载推广与流氓应用 (保留商店 / 终端 / 计算器 / 照片 / 截图工具)" -ForegroundColor Green
+Write-Host " [2] 清空全部现代 APP (移除商店、终端、新版记事本等新应用一个不留，自动启用经典记事本与照片查看器)" -ForegroundColor Yellow
+Write-Host "==========================================================" -ForegroundColor Magenta
+
+$appxDefaultChoice = if ($global:removeAllAppx) { "2" } else { "1" }
+$appxChoice = Read-ChoiceWithTimeout -PromptText "请输入对应数字 [1 或 2]" -Seconds 15 -DefaultChoice $appxDefaultChoice
+if ($appxChoice -eq "2") {
+    $global:removeAllAppx = $true
+    Write-Host ">>> 已确认: [2] 清空全部现代 APP (含应用商店、终端、新版记事本等全部移除)" -ForegroundColor Yellow
+} else {
+    $global:removeAllAppx = $false
+    Write-Host ">>> 已确认: [1] 仅卸载推广与流氓应用 (保留实用工具与商店)" -ForegroundColor Green
+}
+
+# ----------------- 8. 前置配置 3/6：选择无人值守引导模式 -----------------
+Write-Host ""
+Write-Host "==========================================================" -ForegroundColor Magenta
+Write-Host " [配置 3/6] 请选择 Windows 安装引导模式 (Unattend Mode):" -ForegroundColor Magenta
 Write-Host " [1] 全无人值守 (全自动安装、自动创建指定账户并自动登录)" -ForegroundColor Yellow
 Write-Host " [2] 半无人值守 (跳过硬件检测限制，在 OOBE 阶段手动输入用户名/密码) [推荐]" -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Magenta
@@ -260,10 +280,10 @@ if ($unattendChoice -eq "2") {
     Write-Host ">>> [账户锁定] 用户名: $global:customUser | 密码: $(if ([string]::IsNullOrEmpty($global:customPass)) { '(留空)' } else { '******' })" -ForegroundColor DarkGray
 }
 
-# ----------------- 9. 前置配置 3/5：ESD 极限高压转换开关 -----------------
+# ----------------- 9. 前置配置 4/6：ESD 极限高压转换开关 -----------------
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host " [配置 3/5] 最终映像格式 (ESD 极限高压转换):" -ForegroundColor Cyan
+Write-Host " [配置 4/6] 最终映像格式 (ESD 极限高压转换):" -ForegroundColor Cyan
 Write-Host " [1] 是 (输出 install.esd, 体积更小, 压缩耗时更长)" -ForegroundColor Yellow
 Write-Host " [2] 否 (输出 install.wim, 速度快, 兼容性最佳) [推荐]" -ForegroundColor Green
 Write-Host "      注: 映像文件夹模式下本项不影响流程（不产出 WIM/ESD）。" -ForegroundColor DarkGray
@@ -281,10 +301,10 @@ if ($esdChoice -eq "1") {
     Write-Host ">>> 已确认: [否] 直接输出 install.wim" -ForegroundColor Green
 }
 
-# ----------------- 10. 前置配置 4/5：工作目录盘符选择 -----------------
+# ----------------- 10. 前置配置 5/6：工作目录盘符选择 -----------------
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host " [配置 4/5] 请选择工作目录所在磁盘 (工作目录 = <盘符>\windows):" -ForegroundColor Cyan
+Write-Host " [配置 5/6] 请选择工作目录所在磁盘 (工作目录 = <盘符>\windows):" -ForegroundColor Cyan
 
 # 自动枚举本机可用固定磁盘盘符 (排除系统保留/A/B/光驱/网络/可移动)
 $availableDrives = @()
@@ -358,10 +378,10 @@ $sourcesDir  = Join-Path $workDir "sources"
 Write-Host "工作目录锁定在: $workDir" -ForegroundColor Green
 Write-Host "映像挂载点锁定在: $scratchDir" -ForegroundColor Green
 
-# ----------------- 11. 前置配置 5/5：源文件获取方式 -----------------
+# ----------------- 11. 前置配置 6/6：源文件获取方式 -----------------
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host " [配置 5/5] 请选择 Windows 10/11 源文件获取方式:" -ForegroundColor Cyan
+Write-Host " [配置 6/6] 请选择 Windows 10/11 源文件获取方式:" -ForegroundColor Cyan
 Write-Host " [1] 光驱盘符     (已挂载 ISO → 完整打包生成新 ISO)" -ForegroundColor Green
 Write-Host " [2] 映像文件     (指定 .iso / .wim / .esd → 完整打包生成新 ISO)" -ForegroundColor Green
 Write-Host " [3] 映像文件夹   (已释放好的文件夹 → 原地精简, 不挂载、不打包) [新增]" -ForegroundColor Magenta
@@ -1616,7 +1636,26 @@ $baseBloatAppxPatterns = @(
     '*549981C3F5F10*'
 )
 
-if ($global:trimMode -eq "2") {
+# 核心依赖框架白名单（坚决不触碰：无开始菜单图标，供桌面/输入法/打开方式底层调用）
+$protectedFrameworkPatterns = @(
+    '*Microsoft.UI.Xaml*', '*Microsoft.VCLibs*', '*Microsoft.WindowsAppRuntime*',
+    '*Microsoft.NET.Native*', '*Microsoft.Services.Store*'
+)
+
+# 系统底层壳层依赖（无独立开始菜单应用图标）
+$coreShellHostPatterns = @(
+    '*OneSettings*', '*UniversalTelemetryClient*',
+    '*Windows.ShellExperience*', '*Windows.CloudExperienceHost*'
+)
+
+if ($global:removeAllAppx) {
+    # 清空全部现代 APP 模式：移除包括商店、终端、新版记事本、新版画图、照片、计算器、截图、安全中心界面、小组件、Xbox 等一切现代应用
+    $targetAppxPatterns = @('*')
+    # 仅保留无任何界面与图标的 HEIF 底层图像解码桩（约 1.5MB，AppListEntry=none），
+    # 防止 DISM 在移除最后一个预装应用时连带垃圾回收 Microsoft.VCLibs.140.00 导致“打开方式”与输入法失效
+    $protectedFrameworkPatterns += @('*HEIFImageExtension*')
+    $installDependencyPatterns = $coreShellHostPatterns
+} elseif ($global:trimMode -eq "2") {
     # 极限压榨模式：额外移除游戏核心组件、现代多媒体扩展、系统录音机与相机
     $targetAppxPatterns = $baseBloatAppxPatterns + @(
         '*Gaming*',
@@ -1629,23 +1668,14 @@ if ($global:trimMode -eq "2") {
         '*HEVCVideoExtension*',
         '*WebpImageExtension*'
     )
+    $installDependencyPatterns = $coreShellHostPatterns
 } else {
     # 普通健康模式：严格保护游戏架构、影音解码、相机、录音机、快速助手
     $targetAppxPatterns = $baseBloatAppxPatterns
+    $installDependencyPatterns = $coreShellHostPatterns + @(
+        '*CrossDevice*', '*Client.WebExperience*', '*UEV*', '*WindowsFeedbackHub*'
+    )
 }
-
-# 核心依赖框架白名单（坚决不触碰）
-$protectedFrameworkPatterns = @(
-    '*Microsoft.UI.Xaml*', '*Microsoft.VCLibs*', '*Microsoft.WindowsAppRuntime*',
-    '*Microsoft.NET.Native*', '*Microsoft.Services.Store*'
-)
-
-# 系统安装依赖防护清单
-$installDependencyPatterns = @(
-    '*OneSettings*', '*UniversalTelemetryClient*', '*CrossDevice*',
-    '*Client.WebExperience*', '*Windows.ShellExperience*',
-    '*Windows.CloudExperienceHost*', '*UEV*', '*WindowsFeedbackHub*'
-)
 
 $provisionedPackages = @()
 try {
@@ -1665,7 +1695,7 @@ foreach ($pkg in $provisionedPackages) {
     }
     if ($isProtected) { $appxToKeep += $pkg; continue }
 
-    if ($global:trimMode -ne "2") {
+    if ($global:trimMode -ne "2" -or $global:removeAllAppx) {
         $isInstallDep = $false
         foreach ($dep in $installDependencyPatterns) {
             if ($pkg.PackageName -like $dep) { $isInstallDep = $true; break }
@@ -1686,13 +1716,19 @@ foreach ($pkg in $provisionedPackages) {
     }
 }
 
-Write-Host "   [框架保护] 映像内保留 $($appxToKeep.Count) 个核心依赖框架/基础应用组件。" -ForegroundColor DarkGray
-Write-Host "   [准备移除] 检测到 $($appxToRemove.Count) 个预装应用符合当前精简规则。" -ForegroundColor Yellow
+Write-Host "   [框架保护] 映像内保留 $($appxToKeep.Count) 个核心底层运行库框架组件。" -ForegroundColor DarkGray
+Write-Host "   [准备移除] 检测到 $($appxToRemove.Count) 个预装现代应用符合当前清理规则。" -ForegroundColor Yellow
 if ($appxToRemove.Count -eq 0) {
-    Write-Host "   [提示] 未发现待卸载推广应用（目标映像可能已经过 NTLite 等前置工具精简）。" -ForegroundColor DarkGray
+    Write-Host "   [提示] 未发现待卸载现代应用（目标映像可能已经过 NTLite 等前置工具清空）。" -ForegroundColor DarkGray
 }
 
 $appxExeMap = @{
+    'Microsoft.WindowsStore'         = @('WinStore.App.exe')
+    'Microsoft.DesktopAppInstaller'  = @('AppInstaller.exe', 'winget.exe')
+    'Microsoft.WindowsTerminal'      = @('wt.exe', 'WindowsTerminal.exe')
+    'Microsoft.WindowsNotepad'       = @('Notepad.exe')
+    'Microsoft.Paint'                = @('mspaint.exe')
+    'Microsoft.WindowsCalculator'    = @('CalculatorApp.exe', 'Calculator.exe')
     'Microsoft.Windows.Photos'       = @('Photos.exe', 'Microsoft.Photos.exe')
     'Microsoft.ScreenSketch'         = @('SnippingTool.exe', 'ScreenSketch.exe')
     'Microsoft.People'               = @('People.exe')
@@ -1700,11 +1736,13 @@ $appxExeMap = @{
     'Microsoft.MicrosoftStickyNotes' = @('Microsoft.MicrosoftStickyNotes.exe')
     'Microsoft.WindowsAlarms'        = @('WindowsAlarms.exe')
     'Microsoft.WindowsSoundRecorder' = @('WindowsSoundRecorder.exe')
-    'Microsoft.ZuneMusic'            = @('Microsoft.ZuneMusic.exe')
-    'Microsoft.ZuneVideo'            = @('Microsoft.ZuneVideo.exe')
+    'Microsoft.ZuneMusic'            = @('Microsoft.ZuneMusic.exe', 'MediaPlayer.exe')
+    'Microsoft.ZuneVideo'            = @('Microsoft.ZuneVideo.exe', 'Video.UI.exe')
     'Microsoft.BingNews'             = @('Microsoft.BingNews.exe')
     'Microsoft.BingWeather'          = @('Microsoft.BingWeather.exe')
     'Microsoft.WindowsCamera'        = @('WindowsCamera.exe')
+    'Microsoft.GamingApp'            = @('XboxPcApp.exe')
+    'Microsoft.XboxGamingOverlay'    = @('GameBar.exe')
     'Microsoft.MicrosoftEdge.Stable' = @('msedge.exe', 'MicrosoftEdge.exe')
     'Microsoft.MicrosoftEdge'        = @('MicrosoftEdge.exe')
     'Microsoft.549981C3F5F10'        = @('Cortana.exe')
@@ -1761,6 +1799,14 @@ $survivingPkgNames = @(
         Where-Object { -not $removedPackageNames.Contains($_.PackageName) } |
         ForEach-Object { $_.PackageName }
 )
+$windowsAppsCheckDir = Join-Path $scratchDir "Program Files\WindowsApps"
+$survivingWinAppsDirs = @(
+    if (Test-Path -LiteralPath $windowsAppsCheckDir) {
+        Get-ChildItem -LiteralPath $windowsAppsCheckDir -Directory -ErrorAction SilentlyContinue |
+            Where-Object { -not $removedPackageNames.Contains($_.Name) } |
+            ForEach-Object { $_.Name }
+    }
+)
 
 $baselineBloatFamilies = @(
     'Clipchamp.Clipchamp_yxz26nhyzhsrt',
@@ -1769,33 +1815,47 @@ $baselineBloatFamilies = @(
     'Microsoft.BingSearch_8wekyb3d8bbwe',
     'Microsoft.BingWeather_8wekyb3d8bbwe',
     'Microsoft.Copilot_8wekyb3d8bbwe',
+    'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe',
+    'Microsoft.GamingApp_8wekyb3d8bbwe',
     'Microsoft.GetHelp_8wekyb3d8bbwe',
     'Microsoft.Getstarted_8wekyb3d8bbwe',
     'Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe',
     'Microsoft.MicrosoftSolitaireCollection_8wekyb3d8bbwe',
+    'Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe',
     'Microsoft.OutlookForWindows_8wekyb3d8bbwe',
+    'Microsoft.Paint_8wekyb3d8bbwe',
     'Microsoft.People_8wekyb3d8bbwe',
     'Microsoft.PowerAutomateDesktop_8wekyb3d8bbwe',
+    'Microsoft.ScreenSketch_8wekyb3d8bbwe',
+    'Microsoft.SecHealthUI_8wekyb3d8bbwe',
+    'Microsoft.StorePurchaseApp_8wekyb3d8bbwe',
     'Microsoft.Todos_8wekyb3d8bbwe',
     'Microsoft.Windows.DevHome_8wekyb3d8bbwe',
+    'Microsoft.Windows.Photos_8wekyb3d8bbwe',
+    'Microsoft.WindowsAlarms_8wekyb3d8bbwe',
+    'Microsoft.WindowsCalculator_8wekyb3d8bbwe',
+    'Microsoft.WindowsCamera_8wekyb3d8bbwe',
     'Microsoft.WindowsCommunicationsApps_8wekyb3d8bbwe',
+    'Microsoft.WindowsFeedbackHub_8wekyb3d8bbwe',
     'Microsoft.WindowsMaps_8wekyb3d8bbwe',
+    'Microsoft.WindowsNotepad_8wekyb3d8bbwe',
+    'Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe',
+    'Microsoft.WindowsStore_8wekyb3d8bbwe',
+    'Microsoft.WindowsTerminal_8wekyb3d8bbwe',
+    'Microsoft.Xbox.TCUI_8wekyb3d8bbwe',
+    'Microsoft.XboxGameOverlay_8wekyb3d8bbwe',
+    'Microsoft.XboxGamingOverlay_8wekyb3d8bbwe',
+    'Microsoft.XboxIdentityProvider_8wekyb3d8bbwe',
+    'Microsoft.XboxSpeechToTextOverlay_8wekyb3d8bbwe',
     'Microsoft.YourPhone_8wekyb3d8bbwe',
     'Microsoft.ZuneMusic_8wekyb3d8bbwe',
     'Microsoft.ZuneVideo_8wekyb3d8bbwe',
     'MicrosoftCorporationII.MicrosoftFamily_8wekyb3d8bbwe',
+    'MicrosoftCorporationII.QuickAssist_8wekyb3d8bbwe',
+    'MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy',
     'MSTeams_8wekyb3d8bbwe',
     'MicrosoftTeams_8wekyb3d8bbwe'
 )
-if ($global:trimMode -eq "2") {
-    $baselineBloatFamilies += @(
-        'Microsoft.WindowsFeedbackHub_8wekyb3d8bbwe',
-        'Microsoft.WindowsAlarms_8wekyb3d8bbwe',
-        'Microsoft.WindowsCamera_8wekyb3d8bbwe',
-        'Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe',
-        'MicrosoftCorporationII.QuickAssist_8wekyb3d8bbwe'
-    )
-}
 
 $preTrimmedFamilyCount = 0
 foreach ($bf in $baselineBloatFamilies) {
@@ -1804,28 +1864,36 @@ foreach ($bf in $baselineBloatFamilies) {
     foreach ($sp in $survivingPkgNames) {
         if ($sp -like "$prefix_*") { $stillExists = $true; break }
     }
+    if (-not $stillExists) {
+        foreach ($wd in $survivingWinAppsDirs) {
+            if ($wd -like "$prefix_*") { $stillExists = $true; break }
+        }
+    }
     if (-not $stillExists -and -not $global:deprovisionedAppxFamilies.Contains($bf)) {
         $global:deprovisionedAppxFamilies.Add($bf)
         $preTrimmedFamilyCount++
     }
 }
 
-# 补充检测已被前置工具移除应用的孤立可执行关联项（仅限本次精简规则覆盖的目标，不触碰保留应用）
-$edgeExeOnDisk = Join-Path $scratchDir "Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+# 补充检测已被本次或前置 NTLite 移除应用的孤立可执行关联项（仅当映像中确实已无该应用时清理，绝不误伤保留应用）
+$edgeExeOnDisk  = Join-Path $scratchDir "Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+$paintExeOnDisk = Join-Path $scratchDir "Windows\System32\mspaint.exe"
 foreach ($mapKey in $appxExeMap.Keys) {
-    $isTargetedByRule = $false
-    foreach ($pattern in $targetAppxPatterns) {
-        if ($mapKey -like $pattern) { $isTargetedByRule = $true; break }
-    }
-    if (-not $isTargetedByRule) { continue }
-
     $pkgStillExists = $false
     foreach ($sp in $survivingPkgNames) {
         if ($sp -like "*$mapKey*") { $pkgStillExists = $true; break }
     }
+    if (-not $pkgStillExists) {
+        foreach ($wd in $survivingWinAppsDirs) {
+            if ($wd -like "$mapKey_*") { $pkgStillExists = $true; break }
+        }
+    }
     if ($pkgStillExists) { continue }
 
     if ($mapKey -like '*MicrosoftEdge*' -and (Test-Path -LiteralPath $edgeExeOnDisk)) {
+        continue
+    }
+    if ($mapKey -eq 'Microsoft.Paint' -and (Test-Path -LiteralPath $paintExeOnDisk)) {
         continue
     }
 
@@ -2485,14 +2553,42 @@ if ($global:removedAppxExeNames -and $global:removedAppxExeNames.Count -gt 0) {
     }
 }
 
+# 辅助探测：检测目标映像中现代版 Notepad / Paint / Photos / Terminal / XboxGameBar 是否已被移除
+$winAppsOfflineRoot = Join-Path $scratchDir "Program Files\WindowsApps"
+function Test-OfflineModernAppPresent {
+    param([string]$PackagePrefix)
+    if (-not (Test-Path -LiteralPath $winAppsOfflineRoot)) { return $false }
+    $hit = Get-ChildItem -LiteralPath $winAppsOfflineRoot -Filter "$PackagePrefix*" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+    return ($null -ne $hit)
+}
+
+$hasUwpNotepad  = Test-OfflineModernAppPresent -PackagePrefix 'Microsoft.WindowsNotepad_'
+$hasUwpPaint    = Test-OfflineModernAppPresent -PackagePrefix 'Microsoft.Paint_'
+$hasUwpPhotos   = Test-OfflineModernAppPresent -PackagePrefix 'Microsoft.Windows.Photos_'
+$hasUwpTerminal = Test-OfflineModernAppPresent -PackagePrefix 'Microsoft.WindowsTerminal_'
+$hasXboxOverlay = Test-OfflineModernAppPresent -PackagePrefix 'Microsoft.XboxGamingOverlay_'
+
+if (-not $hasUwpPaint) {
+    # 移除新版画图后关闭 mspaint.exe 的 UWP 执行别名过滤重定向，防止指向死链报错
+    $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\mspaint.exe', '/v', 'UseFilter', '/t', 'REG_DWORD', '/d', '0', '/f')
+}
+
 # ----------------- 步骤 B: 完整重建 Notepad 与 txtfile 关联链（仅当映像存在经典 notepad.exe） -----------------
 $notepadSys32 = Join-Path $scratchDir "Windows\System32\notepad.exe"
 $notepadWin   = Join-Path $scratchDir "Windows\notepad.exe"
 if ((Test-Path -LiteralPath $notepadSys32 -PathType Leaf) -or (Test-Path -LiteralPath $notepadWin -PathType Leaf)) {
     Write-Host "Rebuilding Notepad and txtfile association chain..." -ForegroundColor Yellow
 
+    if (-not $hasUwpNotepad) {
+        # 关键修复：移除新版 UWP 记事本后，必须关闭 Image File Execution Options\notepad.exe 的 UseFilter 重定向，
+        # 否则双击 txt 或运行 notepad.exe 仍会强行寻找已被删除的 UWP AppExecutionAlias 桩并弹出权限/路径错误！
+        $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\notepad.exe', '/v', 'UseFilter', '/t', 'REG_DWORD', '/d', '0', '/f')
+    }
+
     $classesRoots = @('HKLM\zSOFTWARE\Classes', 'HKLM\zSOFTWARE\WOW6432Node\Classes')
     $notepadCmd   = '%SystemRoot%\System32\notepad.exe %1'
+    $uwpNotepadProgIds = @('AppX4ztfk9wxr86nxmzzq47px0nh0e58b8fw', 'AppX7rm9drdg8sk7vqndwj3sdjw11x96jc0y')
+    $textExts = @('.txt', '.log', '.ini', '.inf', '.ps1', '.bat', '.cmd', '.reg')
 
     foreach ($croot in $classesRoots) {
         $null = Invoke-RegSilent @('add', "$croot\Applications\notepad.exe", '/v', 'FriendlyAppName', '/t', 'REG_SZ', '/d', 'Notepad', '/f')
@@ -2502,6 +2598,8 @@ if ((Test-Path -LiteralPath $notepadSys32 -PathType Leaf) -or (Test-Path -Litera
         $null = Invoke-RegSilent @('add', "$croot\.txt", '/ve', '/t', 'REG_SZ', '/d', 'txtfile', '/f')
         $null = Invoke-RegSilent @('add', "$croot\.txt", '/v', 'Content Type', '/t', 'REG_SZ', '/d', 'text/plain', '/f')
         $null = Invoke-RegSilent @('add', "$croot\.txt", '/v', 'PerceivedType', '/t', 'REG_SZ', '/d', 'text', '/f')
+        $null = Invoke-RegSilent @('add', "$croot\.log", '/ve', '/t', 'REG_SZ', '/d', 'txtfile', '/f')
+        $null = Invoke-RegSilent @('add', "$croot\.ini", '/ve', '/t', 'REG_SZ', '/d', 'inifile', '/f')
 
         $null = Invoke-RegSilent @('add', "$croot\.txt\ShellNew", '/v', 'NullFile', '/t', 'REG_SZ', '/d', '', '/f')
         $null = Invoke-RegSilent @('add', "$croot\.txt\ShellNew", '/v', 'ItemName', '/t', 'REG_EXPAND_SZ', '/d', '@%SystemRoot%\System32\notepad.exe,-470', '/f')
@@ -2519,35 +2617,78 @@ if ((Test-Path -LiteralPath $notepadSys32 -PathType Leaf) -or (Test-Path -Litera
         $null = Invoke-RegSilent @('add', "$croot\txtfilelegacy\ShellNew", '/v', 'NullFile', '/t', 'REG_SZ', '/d', '', '/f')
 
         $null = Invoke-RegSilent @('add', "$croot\.txt\OpenWithList\notepad.exe", '/ve', '/t', 'REG_SZ', '/d', '', '/f')
+
+        if (-not $hasUwpNotepad) {
+            foreach ($tex in $textExts) {
+                foreach ($deadPid in $uwpNotepadProgIds) {
+                    $null = Remove-OfflineRegValuePrivileged -SubKey "$croot\$tex\OpenWithProgids" -ValueName $deadPid
+                }
+            }
+        }
     }
-    Write-Host "[完成] Notepad 与 txtfile 关联链重建完毕。" -ForegroundColor Green
+    Write-Host "[完成] Notepad 与 txtfile 关联链重建完毕（经典 Win32 记事本已就绪）。" -ForegroundColor Green
 } else {
     Write-Host "[跳过] 映像中未检测到经典 notepad.exe（可能已由 NTLite 移除），保留现有文本关联。" -ForegroundColor DarkGray
 }
 
-# ----------------- 步骤 C: 注册 Windows 照片查看器（仅当映像确实包含 DLL） -----------------
+# ----------------- 步骤 C: 注册经典 Windows 照片查看器（仅当映像包含 PhotoViewer.dll） -----------------
 $photoViewerDll = Join-Path $scratchDir "Program Files\Windows Photo Viewer\PhotoViewer.dll"
 if (Test-Path -LiteralPath $photoViewerDll -PathType Leaf) {
     $photoViewerCroot = 'HKLM\zSOFTWARE\Microsoft\Windows Photo Viewer\Capabilities'
     $photoViewerResource = '@%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll,-3053'
+    $photoViewerCommand  = '%SystemRoot%\System32\rundll32.exe "%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen %1'
+    $photoViewerExts     = @('.bmp', '.dib', '.gif', '.jpe', '.jpeg', '.jpg', '.jfif', '.png', '.tif', '.tiff', '.ico', '.wdp')
+
+    # 统一绑定到 Win10/11 原生内置完整 ProgID：PhotoViewer.FileAssoc.Tiff（自带 ImageView_Fullscreen 与 DropTarget）
     $null = Invoke-RegSilent @('add', $photoViewerCroot, '/v', 'ApplicationName', '/t', 'REG_EXPAND_SZ', '/d', $photoViewerResource, '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.bmp', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Tiff', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.dib', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Tiff', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.gif', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Tiff', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.jpe', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Jpeg', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.jpeg', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Jpeg', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.jpg', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Jpeg', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.jfif', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Jpeg', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.png', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Png', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.tif', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Tiff', '/f')
-    $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', '.tiff', '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Tiff', '/f')
+    foreach ($pext in $photoViewerExts) {
+        $null = Invoke-RegSilent @('add', "$photoViewerCroot\FileAssociations", '/v', $pext, '/t', 'REG_SZ', '/d', 'PhotoViewer.FileAssoc.Tiff', '/f')
+    }
+
+    # 同时补全 PhotoViewer.FileAssoc.Tiff / Jpeg / Png 的打开命令兜底，确保任何调用路径均秒开无错
+    foreach ($pvProg in @('PhotoViewer.FileAssoc.Tiff', 'PhotoViewer.FileAssoc.Jpeg', 'PhotoViewer.FileAssoc.Png')) {
+        $null = Invoke-RegSilent @('add', "HKLM\zSOFTWARE\Classes\$pvProg\shell\open\command", '/ve', '/t', 'REG_EXPAND_SZ', '/d', $photoViewerCommand, '/f')
+        $null = Invoke-RegSilent @('add', "HKLM\zSOFTWARE\Classes\$pvProg\shell\open\DropTarget", '/v', 'Clsid', '/t', 'REG_SZ', '/d', '{FFE2A43C-56B9-4bf5-9A79-CC6D4285608A}', '/f')
+    }
 
     $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Classes\Applications\photoviewer.dll', '/v', 'FriendlyAppName', '/t', 'REG_EXPAND_SZ', '/d', $photoViewerResource, '/f')
-    $photoViewerCommand = 'rundll32.exe "%ProgramFiles%\Windows Photo Viewer\PhotoViewer.dll", ImageView_Fullscreen "%1"'
     $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Classes\Applications\photoviewer.dll\shell\open\command', '/ve', '/t', 'REG_EXPAND_SZ', '/d', $photoViewerCommand, '/f')
-    Write-Host "[完成] 已注册映像内存在的 Windows 照片查看器；可在‘打开方式’中选择，不强制覆盖默认应用。" -ForegroundColor Green
+
+    if (-not $hasUwpPhotos) {
+        # 当现代“照片”应用已被移除时，自动将主流图片格式默认关联至经典 Windows 照片查看器，双击图片直接秒开
+        foreach ($imgExt in @('.jpg', '.jpeg', '.jpe', '.jfif', '.png', '.bmp', '.dib', '.gif', '.tif', '.tiff')) {
+            $null = Set-OfflineRegSzPrivileged -SubKey "HKLM\zSOFTWARE\Classes\$imgExt" -ValueName '' -ValueData 'PhotoViewer.FileAssoc.Tiff'
+            $null = Invoke-RegSilent @('add', "HKLM\zSOFTWARE\Classes\$imgExt\OpenWithProgids", '/v', 'PhotoViewer.FileAssoc.Tiff', '/t', 'REG_NONE', '/f')
+        }
+        Write-Host "[完成] 检测到现代‘照片’已移除，已自动将图片默认关联接管至经典 Windows 照片查看器。" -ForegroundColor Green
+    } else {
+        Write-Host "[完成] 已注册经典 Windows 照片查看器；可在‘打开方式’中自由选择。" -ForegroundColor Green
+    }
 } else {
     Write-Host "[跳过] 映像中不存在 Windows Photo Viewer DLL；不写入无效关联。" -ForegroundColor DarkGray
+}
+
+# ----------------- 步骤 D: 终端与 Xbox 游戏录制组件移除后的无感兜底 -----------------
+if (-not $hasUwpTerminal) {
+    # 移除 Windows Terminal 后，强制将控制台默认宿主锁定回系统原生经典 conhost.exe，并屏蔽失效的右键“在终端中打开”扩展
+    $conhostClsid = '{B23D10C0-E52E-411E-9D5B-C09FDF709C7D}'
+    foreach ($userRoot in @('HKLM\zDEFAULT', 'HKLM\zNTUSER')) {
+        $null = Invoke-RegSilent @('add', "$userRoot\Console\%%Startup", '/v', 'DelegationConsole', '/t', 'REG_SZ', '/d', $conhostClsid, '/f')
+        $null = Invoke-RegSilent @('add', "$userRoot\Console\%%Startup", '/v', 'DelegationTerminal', '/t', 'REG_SZ', '/d', $conhostClsid, '/f')
+    }
+    $wtShellExtClsid = '{9F156763-7844-4DC4-B2B1-901F640F5155}'
+    $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked', '/v', $wtShellExtClsid, '/t', 'REG_SZ', '/d', '', '/f')
+    Write-Host "[完成] 检测到 Windows 终端已移除，已无缝切换默认控制台宿主至经典 conhost.exe。" -ForegroundColor Green
+}
+
+if (-not $hasXboxOverlay) {
+    # 移除 Xbox Game Bar 后关闭 GameDVR 捕获触发器，彻底杜绝启动全屏游戏时弹出“你需要新应用才能打开此 ms-gamingoverlay 链接”
+    $null = Invoke-RegSilent @('add', 'HKLM\zSOFTWARE\Policies\Microsoft\Windows\GameDVR', '/v', 'AllowGameDVR', '/t', 'REG_DWORD', '/d', '0', '/f')
+    foreach ($userRoot in @('HKLM\zDEFAULT', 'HKLM\zNTUSER')) {
+        $null = Invoke-RegSilent @('add', "$userRoot\System\GameConfigStore", '/v', 'GameDVR_Enabled', '/t', 'REG_DWORD', '/d', '0', '/f')
+        $null = Invoke-RegSilent @('add', "$userRoot\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR", '/v', 'AppCaptureEnabled', '/t', 'REG_DWORD', '/d', '0', '/f')
+    }
+    Write-Host "[完成] 检测到 Xbox Game Bar 已移除，已禁用 GameDVR 拦截弹窗 (无 ms-gamingoverlay 报错)。" -ForegroundColor Green
 }
 
 Write-Host "[方案C-第二轮] 关联链修复完毕，卸载 zSOFTWARE..." -ForegroundColor Yellow

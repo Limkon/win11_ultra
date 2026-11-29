@@ -200,7 +200,26 @@ $baseBloatAppxPatterns = @(
     '*549981C3F5F10*'
 )
 
-if ($global:trimMode -eq "2") {
+# 核心依赖框架白名单（坚决不触碰：无开始菜单图标，供桌面/输入法/打开方式底层调用）
+$protectedFrameworkPatterns = @(
+    '*Microsoft.UI.Xaml*', '*Microsoft.VCLibs*', '*Microsoft.WindowsAppRuntime*',
+    '*Microsoft.NET.Native*', '*Microsoft.Services.Store*'
+)
+
+# 系统底层壳层依赖（无独立开始菜单应用图标）
+$coreShellHostPatterns = @(
+    '*OneSettings*', '*UniversalTelemetryClient*',
+    '*Windows.ShellExperience*', '*Windows.CloudExperienceHost*'
+)
+
+if ($global:removeAllAppx) {
+    # 清空全部现代 APP 模式：移除包括商店、终端、新版记事本、新版画图、照片、计算器、截图、安全中心界面、小组件、Xbox 等一切现代应用
+    $targetAppxPatterns = @('*')
+    # 仅保留无任何界面与图标的 HEIF 底层图像解码桩（约 1.5MB，AppListEntry=none），
+    # 防止 DISM 在移除最后一个预装应用时连带垃圾回收 Microsoft.VCLibs.140.00 导致“打开方式”与输入法失效
+    $protectedFrameworkPatterns += @('*HEIFImageExtension*')
+    $installDependencyPatterns = $coreShellHostPatterns
+} elseif ($global:trimMode -eq "2") {
     # 极限压榨模式：额外移除游戏核心组件、现代多媒体扩展、系统录音机与相机
     $targetAppxPatterns = $baseBloatAppxPatterns + @(
         '*Gaming*',
@@ -213,23 +232,14 @@ if ($global:trimMode -eq "2") {
         '*HEVCVideoExtension*',
         '*WebpImageExtension*'
     )
+    $installDependencyPatterns = $coreShellHostPatterns
 } else {
     # 普通健康模式：严格保护游戏架构、影音解码、相机、录音机、快速助手
     $targetAppxPatterns = $baseBloatAppxPatterns
+    $installDependencyPatterns = $coreShellHostPatterns + @(
+        '*CrossDevice*', '*Client.WebExperience*', '*UEV*', '*WindowsFeedbackHub*'
+    )
 }
-
-# 核心依赖框架白名单（坚决不触碰）
-$protectedFrameworkPatterns = @(
-    '*Microsoft.UI.Xaml*', '*Microsoft.VCLibs*', '*Microsoft.WindowsAppRuntime*',
-    '*Microsoft.NET.Native*', '*Microsoft.Services.Store*'
-)
-
-# 系统安装依赖防护清单
-$installDependencyPatterns = @(
-    '*OneSettings*', '*UniversalTelemetryClient*', '*CrossDevice*',
-    '*Client.WebExperience*', '*Windows.ShellExperience*',
-    '*Windows.CloudExperienceHost*', '*UEV*', '*WindowsFeedbackHub*'
-)
 
 $provisionedPackages = @()
 try {
@@ -249,7 +259,7 @@ foreach ($pkg in $provisionedPackages) {
     }
     if ($isProtected) { $appxToKeep += $pkg; continue }
 
-    if ($global:trimMode -ne "2") {
+    if ($global:trimMode -ne "2" -or $global:removeAllAppx) {
         $isInstallDep = $false
         foreach ($dep in $installDependencyPatterns) {
             if ($pkg.PackageName -like $dep) { $isInstallDep = $true; break }
@@ -270,13 +280,19 @@ foreach ($pkg in $provisionedPackages) {
     }
 }
 
-Write-Host "   [框架保护] 映像内保留 $($appxToKeep.Count) 个核心依赖框架/基础应用组件。" -ForegroundColor DarkGray
-Write-Host "   [准备移除] 检测到 $($appxToRemove.Count) 个预装应用符合当前精简规则。" -ForegroundColor Yellow
+Write-Host "   [框架保护] 映像内保留 $($appxToKeep.Count) 个核心底层运行库框架组件。" -ForegroundColor DarkGray
+Write-Host "   [准备移除] 检测到 $($appxToRemove.Count) 个预装现代应用符合当前清理规则。" -ForegroundColor Yellow
 if ($appxToRemove.Count -eq 0) {
-    Write-Host "   [提示] 未发现待卸载推广应用（目标映像可能已经过 NTLite 等前置工具精简）。" -ForegroundColor DarkGray
+    Write-Host "   [提示] 未发现待卸载现代应用（目标映像可能已经过 NTLite 等前置工具清空）。" -ForegroundColor DarkGray
 }
 
 $appxExeMap = @{
+    'Microsoft.WindowsStore'         = @('WinStore.App.exe')
+    'Microsoft.DesktopAppInstaller'  = @('AppInstaller.exe', 'winget.exe')
+    'Microsoft.WindowsTerminal'      = @('wt.exe', 'WindowsTerminal.exe')
+    'Microsoft.WindowsNotepad'       = @('Notepad.exe')
+    'Microsoft.Paint'                = @('mspaint.exe')
+    'Microsoft.WindowsCalculator'    = @('CalculatorApp.exe', 'Calculator.exe')
     'Microsoft.Windows.Photos'       = @('Photos.exe', 'Microsoft.Photos.exe')
     'Microsoft.ScreenSketch'         = @('SnippingTool.exe', 'ScreenSketch.exe')
     'Microsoft.People'               = @('People.exe')
@@ -284,11 +300,13 @@ $appxExeMap = @{
     'Microsoft.MicrosoftStickyNotes' = @('Microsoft.MicrosoftStickyNotes.exe')
     'Microsoft.WindowsAlarms'        = @('WindowsAlarms.exe')
     'Microsoft.WindowsSoundRecorder' = @('WindowsSoundRecorder.exe')
-    'Microsoft.ZuneMusic'            = @('Microsoft.ZuneMusic.exe')
-    'Microsoft.ZuneVideo'            = @('Microsoft.ZuneVideo.exe')
+    'Microsoft.ZuneMusic'            = @('Microsoft.ZuneMusic.exe', 'MediaPlayer.exe')
+    'Microsoft.ZuneVideo'            = @('Microsoft.ZuneVideo.exe', 'Video.UI.exe')
     'Microsoft.BingNews'             = @('Microsoft.BingNews.exe')
     'Microsoft.BingWeather'          = @('Microsoft.BingWeather.exe')
     'Microsoft.WindowsCamera'        = @('WindowsCamera.exe')
+    'Microsoft.GamingApp'            = @('XboxPcApp.exe')
+    'Microsoft.XboxGamingOverlay'    = @('GameBar.exe')
     'Microsoft.MicrosoftEdge.Stable' = @('msedge.exe', 'MicrosoftEdge.exe')
     'Microsoft.MicrosoftEdge'        = @('MicrosoftEdge.exe')
     'Microsoft.549981C3F5F10'        = @('Cortana.exe')
@@ -345,6 +363,14 @@ $survivingPkgNames = @(
         Where-Object { -not $removedPackageNames.Contains($_.PackageName) } |
         ForEach-Object { $_.PackageName }
 )
+$windowsAppsCheckDir = Join-Path $scratchDir "Program Files\WindowsApps"
+$survivingWinAppsDirs = @(
+    if (Test-Path -LiteralPath $windowsAppsCheckDir) {
+        Get-ChildItem -LiteralPath $windowsAppsCheckDir -Directory -ErrorAction SilentlyContinue |
+            Where-Object { -not $removedPackageNames.Contains($_.Name) } |
+            ForEach-Object { $_.Name }
+    }
+)
 
 $baselineBloatFamilies = @(
     'Clipchamp.Clipchamp_yxz26nhyzhsrt',
@@ -353,33 +379,47 @@ $baselineBloatFamilies = @(
     'Microsoft.BingSearch_8wekyb3d8bbwe',
     'Microsoft.BingWeather_8wekyb3d8bbwe',
     'Microsoft.Copilot_8wekyb3d8bbwe',
+    'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe',
+    'Microsoft.GamingApp_8wekyb3d8bbwe',
     'Microsoft.GetHelp_8wekyb3d8bbwe',
     'Microsoft.Getstarted_8wekyb3d8bbwe',
     'Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe',
     'Microsoft.MicrosoftSolitaireCollection_8wekyb3d8bbwe',
+    'Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe',
     'Microsoft.OutlookForWindows_8wekyb3d8bbwe',
+    'Microsoft.Paint_8wekyb3d8bbwe',
     'Microsoft.People_8wekyb3d8bbwe',
     'Microsoft.PowerAutomateDesktop_8wekyb3d8bbwe',
+    'Microsoft.ScreenSketch_8wekyb3d8bbwe',
+    'Microsoft.SecHealthUI_8wekyb3d8bbwe',
+    'Microsoft.StorePurchaseApp_8wekyb3d8bbwe',
     'Microsoft.Todos_8wekyb3d8bbwe',
     'Microsoft.Windows.DevHome_8wekyb3d8bbwe',
+    'Microsoft.Windows.Photos_8wekyb3d8bbwe',
+    'Microsoft.WindowsAlarms_8wekyb3d8bbwe',
+    'Microsoft.WindowsCalculator_8wekyb3d8bbwe',
+    'Microsoft.WindowsCamera_8wekyb3d8bbwe',
     'Microsoft.WindowsCommunicationsApps_8wekyb3d8bbwe',
+    'Microsoft.WindowsFeedbackHub_8wekyb3d8bbwe',
     'Microsoft.WindowsMaps_8wekyb3d8bbwe',
+    'Microsoft.WindowsNotepad_8wekyb3d8bbwe',
+    'Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe',
+    'Microsoft.WindowsStore_8wekyb3d8bbwe',
+    'Microsoft.WindowsTerminal_8wekyb3d8bbwe',
+    'Microsoft.Xbox.TCUI_8wekyb3d8bbwe',
+    'Microsoft.XboxGameOverlay_8wekyb3d8bbwe',
+    'Microsoft.XboxGamingOverlay_8wekyb3d8bbwe',
+    'Microsoft.XboxIdentityProvider_8wekyb3d8bbwe',
+    'Microsoft.XboxSpeechToTextOverlay_8wekyb3d8bbwe',
     'Microsoft.YourPhone_8wekyb3d8bbwe',
     'Microsoft.ZuneMusic_8wekyb3d8bbwe',
     'Microsoft.ZuneVideo_8wekyb3d8bbwe',
     'MicrosoftCorporationII.MicrosoftFamily_8wekyb3d8bbwe',
+    'MicrosoftCorporationII.QuickAssist_8wekyb3d8bbwe',
+    'MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy',
     'MSTeams_8wekyb3d8bbwe',
     'MicrosoftTeams_8wekyb3d8bbwe'
 )
-if ($global:trimMode -eq "2") {
-    $baselineBloatFamilies += @(
-        'Microsoft.WindowsFeedbackHub_8wekyb3d8bbwe',
-        'Microsoft.WindowsAlarms_8wekyb3d8bbwe',
-        'Microsoft.WindowsCamera_8wekyb3d8bbwe',
-        'Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe',
-        'MicrosoftCorporationII.QuickAssist_8wekyb3d8bbwe'
-    )
-}
 
 $preTrimmedFamilyCount = 0
 foreach ($bf in $baselineBloatFamilies) {
@@ -388,28 +428,36 @@ foreach ($bf in $baselineBloatFamilies) {
     foreach ($sp in $survivingPkgNames) {
         if ($sp -like "$prefix_*") { $stillExists = $true; break }
     }
+    if (-not $stillExists) {
+        foreach ($wd in $survivingWinAppsDirs) {
+            if ($wd -like "$prefix_*") { $stillExists = $true; break }
+        }
+    }
     if (-not $stillExists -and -not $global:deprovisionedAppxFamilies.Contains($bf)) {
         $global:deprovisionedAppxFamilies.Add($bf)
         $preTrimmedFamilyCount++
     }
 }
 
-# 补充检测已被前置工具移除应用的孤立可执行关联项（仅限本次精简规则覆盖的目标，不触碰保留应用）
-$edgeExeOnDisk = Join-Path $scratchDir "Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+# 补充检测已被本次或前置 NTLite 移除应用的孤立可执行关联项（仅当映像中确实已无该应用时清理，绝不误伤保留应用）
+$edgeExeOnDisk  = Join-Path $scratchDir "Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+$paintExeOnDisk = Join-Path $scratchDir "Windows\System32\mspaint.exe"
 foreach ($mapKey in $appxExeMap.Keys) {
-    $isTargetedByRule = $false
-    foreach ($pattern in $targetAppxPatterns) {
-        if ($mapKey -like $pattern) { $isTargetedByRule = $true; break }
-    }
-    if (-not $isTargetedByRule) { continue }
-
     $pkgStillExists = $false
     foreach ($sp in $survivingPkgNames) {
         if ($sp -like "*$mapKey*") { $pkgStillExists = $true; break }
     }
+    if (-not $pkgStillExists) {
+        foreach ($wd in $survivingWinAppsDirs) {
+            if ($wd -like "$mapKey_*") { $pkgStillExists = $true; break }
+        }
+    }
     if ($pkgStillExists) { continue }
 
     if ($mapKey -like '*MicrosoftEdge*' -and (Test-Path -LiteralPath $edgeExeOnDisk)) {
+        continue
+    }
+    if ($mapKey -eq 'Microsoft.Paint' -and (Test-Path -LiteralPath $paintExeOnDisk)) {
         continue
     }
 
