@@ -8,6 +8,8 @@
 # ----------------- 全局特性静态开关 (作为交互默认值来源) -----------------
 # 是否移除全部现代 UWP/Inbox APP（含商店、终端、新版记事本等一个不留；默认 $false，交互中可选）
 $global:removeAllAppx = $false
+# 是否额外强制启用硬件虚拟化强隔离 (VBS + HVCI 内存完整性页表保护；默认 $false 采用零损耗标准内核加固)
+$global:enableStrictHvci = $false
 # 是否将最终映像转换为 ESD 极限压缩格式 (默认 $false 关闭，交互中可临时开启)
 $global:enableEsdConversion = $false
 # ------------------------------------------------------------------------
@@ -200,10 +202,10 @@ function Read-StringWithTimeout {
     }
 }
 
-# ----------------- 7. 前置配置 1/6：选择精简制作模式 -----------------
+# ----------------- 7. 前置配置 1/7：选择精简制作模式 -----------------
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Magenta
-Write-Host " [配置 1/6] 请选择精简制作模式 (Trim Mode):" -ForegroundColor Magenta
+Write-Host " [配置 1/7] 请选择精简制作模式 (Trim Mode):" -ForegroundColor Magenta
 Write-Host " [1] 普通精简 (推荐: 极速流畅、稳定平衡、保留组件服务架构)" -ForegroundColor Green
 Write-Host " [2] 极限压榨 (全版本自适应 WinSxS 瘦身 + 注册表物理抹杀服务)" -ForegroundColor Red
 Write-Host "==========================================================" -ForegroundColor Magenta
@@ -217,10 +219,10 @@ if ($trimChoice -eq "2") {
     Write-Host ">>> 已确认: [1] 普通精简模式" -ForegroundColor Green
 }
 
-# ----------------- 7.5 前置配置 2/6：选择现代应用 (AppX/UWP) 清理范围 -----------------
+# ----------------- 7.5 前置配置 2/7：选择现代应用 (AppX/UWP) 清理范围 -----------------
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Magenta
-Write-Host " [配置 2/6] 请选择预装现代应用 (AppX/UWP) 清理策略:" -ForegroundColor Magenta
+Write-Host " [配置 2/7] 请选择预装现代应用 (AppX/UWP) 清理策略:" -ForegroundColor Magenta
 Write-Host " [1] 仅卸载推广与流氓应用 (保留商店 / 终端 / 计算器 / 照片 / 截图工具)" -ForegroundColor Green
 Write-Host " [2] 清空全部现代 APP (移除商店、终端、新版记事本等新应用一个不留，自动启用经典记事本与照片查看器)" -ForegroundColor Yellow
 Write-Host "==========================================================" -ForegroundColor Magenta
@@ -235,10 +237,28 @@ if ($appxChoice -eq "2") {
     Write-Host ">>> 已确认: [1] 仅卸载推广与流氓应用 (保留实用工具与商店)" -ForegroundColor Green
 }
 
-# ----------------- 8. 前置配置 3/6：选择无人值守引导模式 -----------------
+# ----------------- 7.8 前置配置 3/7：内核防越界与防蓝屏保护等级 -----------------
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Magenta
-Write-Host " [配置 3/6] 请选择 Windows 安装引导模式 (Unattend Mode):" -ForegroundColor Magenta
+Write-Host " [配置 3/7] 请选择内核防越界与防蓝屏加固等级 (Kernel Protection):" -ForegroundColor Magenta
+Write-Host " [1] 标准内核加固 (推荐: 漏洞驱动黑名单 + DMA/HMB 防越界 + PCIe 防掉包 + 进程崩溃隔离，零性能损耗全兼容)" -ForegroundColor Green
+Write-Host " [2] 硬件虚拟化强隔离 (在标准加固基础上额外开启 VBS + HVCI 内存完整性硬件页表锁死 Ring0，适合特定易蓝屏新机型)" -ForegroundColor Yellow
+Write-Host "==========================================================" -ForegroundColor Magenta
+
+$hvciDefaultChoice = if ($global:enableStrictHvci) { "2" } else { "1" }
+$hvciChoice = Read-ChoiceWithTimeout -PromptText "请输入对应数字 [1 或 2]" -Seconds 15 -DefaultChoice $hvciDefaultChoice
+if ($hvciChoice -eq "2") {
+    $global:enableStrictHvci = $true
+    Write-Host ">>> 已确认: [2] 硬件虚拟化强隔离 (标准加固 + VBS/HVCI 内存完整性)" -ForegroundColor Yellow
+} else {
+    $global:enableStrictHvci = $false
+    Write-Host ">>> 已确认: [1] 标准内核加固 (零损耗全兼容防护已激活)" -ForegroundColor Green
+}
+
+# ----------------- 8. 前置配置 4/7：选择无人值守引导模式 -----------------
+Write-Host ""
+Write-Host "==========================================================" -ForegroundColor Magenta
+Write-Host " [配置 4/7] 请选择 Windows 安装引导模式 (Unattend Mode):" -ForegroundColor Magenta
 Write-Host " [1] 全无人值守 (全自动安装、自动创建指定账户并自动登录)" -ForegroundColor Yellow
 Write-Host " [2] 半无人值守 (跳过硬件检测限制，在 OOBE 阶段手动输入用户名/密码) [推荐]" -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Magenta
@@ -271,10 +291,10 @@ if ($unattendChoice -eq "2") {
     Write-Host ">>> [账户锁定] 用户名: $global:customUser | 密码: $(if ([string]::IsNullOrEmpty($global:customPass)) { '(留空)' } else { '******' })" -ForegroundColor DarkGray
 }
 
-# ----------------- 9. 前置配置 4/6：ESD 极限高压转换开关 -----------------
+# ----------------- 9. 前置配置 5/7：ESD 极限高压转换开关 -----------------
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host " [配置 4/6] 最终映像格式 (ESD 极限高压转换):" -ForegroundColor Cyan
+Write-Host " [配置 5/7] 最终映像格式 (ESD 极限高压转换):" -ForegroundColor Cyan
 Write-Host " [1] 是 (输出 install.esd, 体积更小, 压缩耗时更长)" -ForegroundColor Yellow
 Write-Host " [2] 否 (输出 install.wim, 速度快, 兼容性最佳) [推荐]" -ForegroundColor Green
 Write-Host "      注: 映像文件夹模式下本项不影响流程（不产出 WIM/ESD）。" -ForegroundColor DarkGray
@@ -292,10 +312,10 @@ if ($esdChoice -eq "1") {
     Write-Host ">>> 已确认: [否] 直接输出 install.wim" -ForegroundColor Green
 }
 
-# ----------------- 10. 前置配置 5/6：工作目录盘符选择 -----------------
+# ----------------- 10. 前置配置 6/7：工作目录盘符选择 -----------------
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host " [配置 5/6] 请选择工作目录所在磁盘 (工作目录 = <盘符>\windows):" -ForegroundColor Cyan
+Write-Host " [配置 6/7] 请选择工作目录所在磁盘 (工作目录 = <盘符>\windows):" -ForegroundColor Cyan
 
 # 自动枚举本机可用固定磁盘盘符 (排除系统保留/A/B/光驱/网络/可移动)
 $availableDrives = @()
@@ -369,10 +389,10 @@ $sourcesDir  = Join-Path $workDir "sources"
 Write-Host "工作目录锁定在: $workDir" -ForegroundColor Green
 Write-Host "映像挂载点锁定在: $scratchDir" -ForegroundColor Green
 
-# ----------------- 11. 前置配置 6/6：源文件获取方式 -----------------
+# ----------------- 11. 前置配置 7/7：源文件获取方式 -----------------
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host " [配置 6/6] 请选择 Windows 10/11 源文件获取方式:" -ForegroundColor Cyan
+Write-Host " [配置 7/7] 请选择 Windows 10/11 源文件获取方式:" -ForegroundColor Cyan
 Write-Host " [1] 光驱盘符     (已挂载 ISO → 完整打包生成新 ISO)" -ForegroundColor Green
 Write-Host " [2] 映像文件     (指定 .iso / .wim / .esd → 完整打包生成新 ISO)" -ForegroundColor Green
 Write-Host " [3] 映像文件夹   (已释放好的文件夹 → 原地精简, 不挂载、不打包) [新增]" -ForegroundColor Magenta
