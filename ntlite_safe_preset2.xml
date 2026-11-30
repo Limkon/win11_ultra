@@ -1,15 +1,15 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Preset isAutoSaved="true" xmlns="urn:schemas-nliteos-com:pn.v1">
-	<Date>11/29/2026 14:16:41</Date>
+	<Date>11/30/2026 16:21:14</Date>
 	<AppInfo>
 		<Version>2025.8.10552</Version>
 		<Licensed>Yes</Licensed>
 		<Protections>Yes</Protections>
-		<Host>Windows 11 Professional 23H2 x64 - 10.0.22631.2861 (zh-CN)</Host>
+		<Host>Windows 10 Professional 21H2 x64 - 10.0.19044.1526 (zh-CN)</Host>
 	</AppInfo>
 	<ImageInfo>
-		<Version mode="offline">Windows 11 Professional 23H2 x64 - 10.0.22631.4169 (zh-CN)</Version>
-		<GUID>1da85877</GUID>
+		<Version mode="offline">Windows 11 Professional 23H2 x64 - 10.0.22631.2861 (zh-CN)</Version>
+		<GUID>242564b2</GUID>
 	</ImageInfo>
 	<RemoveComponents AppRemovalMode="DISM">
 		<c>accessibility_cursors '鼠标指针 (轻松访问工具)'</c>
@@ -19,6 +19,8 @@
 		<c>bingsearch 'Bing Search (InboxApp)'</c>
 		<c>ceip 'Windows客户体验改善计划 CEIP (SQM)'</c>
 		<c>cellulartime 'Cellular Time(细胞时间)'</c>
+		<c>charmap '字符映射表'</c>
+		<c>clipboardusersvc '剪贴板用户服务'</c>
 		<c>clipchamp.clipchamp 'Clipchamp'</c>
 		<c>clouddesktop '云桌面'</c>
 		<c>clouddownload 'Windows Recovery(WinRE) - 云下载'</c>
@@ -193,6 +195,8 @@
 		<c>dvdplay 'DVD 播放'</c>
 		<c>easeofaccessthemes '轻松访问主题'</c>
 		<c>edgeupdate 'Microsoft Edge Update'</c>
+		<c>enterpriseclientsync '工作文件夹客户端(Work Folders Client)'</c>
+		<c>facerecognition '面部识别'</c>
 		<c>flipgridpwa 'Flipgrid PWA (InboxApp)'</c>
 		<c>frameservernet '网络摄像机来源'</c>
 		<c>gameexplorer '游戏资源管理器'</c>
@@ -415,6 +419,7 @@
 		<c>langbasque '巴斯克语'</c>
 		<c>langbulgarian '保加利亚语'</c>
 		<c>langcatalan '加泰罗尼亚语'</c>
+		<c>langchineset '繁体中文'</c>
 		<c>langcroatian '克罗地亚语'</c>
 		<c>langczech '捷克语'</c>
 		<c>langdanish '丹麦语'</c>
@@ -428,8 +433,11 @@
 		<c>langgreek '希腊语'</c>
 		<c>langhebrew '希伯来语'</c>
 		<c>langhungarian '匈牙利语'</c>
+		<c>langimejp '日语 (IME)'</c>
+		<c>langimetc '繁体中文 (IME)'</c>
 		<c>langindonesian '印度尼西亚语'</c>
 		<c>langitalian '意大利语'</c>
+		<c>langjapanese '日语'</c>
 		<c>langlatvian '拉脱维亚语'</c>
 		<c>langlithuanian '立陶宛语'</c>
 		<c>langnorwegian '挪威语'</c>
@@ -450,6 +458,8 @@
 		<c>livecaptions '实时字幕'</c>
 		<c>mail 'Windows Mail(Windows 邮件)'</c>
 		<c>mapcontrol '地图控制'</c>
+		<c>mediacodec32 'Windows 多媒体编码器 - 32-位'</c>
+		<c>mediaplayer32 'Windows Media Player - 32-位'</c>
 		<c>mediaplayernetworksharing 'WMP Network Sharing Service(WMP 网络共享服务)'</c>
 		<c>mediaplayernetworksharing32 'WMP Network Sharing Service(WMP 网络共享服务) - 32-位'</c>
 		<c>microsoft.549981c3f5f10 'Cortana'</c>
@@ -515,17 +525,24 @@
 		<c>pktmon '数据包监视器(PktMon)'</c>
 		<c>playready</c>
 		<c>pushtoinstall 'Windows PushToInstall 服务'</c>
-		<c>pwdless 'Intelligent Passwordless task(智能无密码任务)'</c>
 		<c>rasauto '远程访问自动拨号管理器(RasAuto服务)'</c>
+		<c>rdpclient '远程桌面客户端'</c>
+		<c>rdpclient32 '远程桌面客户端 - 32-位'</c>
 		<c>rdpserver '远程桌面服务器'</c>
 		<c>rdpserverlic '远程桌面授权'</c>
+		<c>remoteactivex '远程桌面服务 ActiveX 客户端'</c>
+		<c>remoteactivex32 '远程桌面服务 ActiveX 客户端 - 32-位'</c>
 		<c>remoteassistance '远程协助'</c>
 		<c>remotefx</c>
 		<c>remoteportredirector 'Remote Desktop Services Port Redirector(远程桌面服务端口重定向器)'</c>
 		<c>remoteregistry '远程注册表'</c>
 		<c>retaildemo '零售演示内容'</c>
 		<c>screensavers '屏保'</c>
+		<c>sharemediacpl 'Share Media Control Panel(共享媒体控制面板)'</c>
 		<c>skypeortc 'Skype ORTC'</c>
+		<c>smartactionplatform '智能操作平台'</c>
+		<c>smartworkflows '智能工作流'</c>
+		<c>soundthemes '声音方案'</c>
 		<c>speechtts '语音 TTS'</c>
 		<c>startexperiencesapp 'Start Experiences (InboxApp)'</c>
 		<c>stepsrecorder '步骤记录器'</c>
@@ -534,6 +551,8 @@
 		<c>telnetclient 'Telnet 客户端'</c>
 		<c>tempcache '缓存与临时文件'</c>
 		<c>tftpclient 'TFTP 客户端'</c>
+		<c>tzautoupdate '自动时区更新器'</c>
+		<c>vcmcodecs '视频压缩管理器(VCM)编码器'</c>
 		<c>voiceaccess '语音访问'</c>
 		<c>wallet '钱包服务'</c>
 		<c>winai 'Windows AI 机器学习'</c>
@@ -599,11 +618,12 @@
 		</MachineDrivers>
 	</Compatibility>
 	<Features>
+		<Feature name="MSRDC-Infrastructure">false</Feature>
 		<Feature name="SearchEngine-Client-Package">false</Feature>
 	</Features>
 	<Packages>
 		<Options>
-			<CleanHotfixedLeftovers>1</CleanHotfixedLeftovers>
+			<CleanHotfixedLeftovers>4</CleanHotfixedLeftovers>
 			<OptimizeAppX>true</OptimizeAppX>
 			<UpdateBootManager>false</UpdateBootManager>
 		</Options>
@@ -616,7 +636,7 @@
 	</Commands>
 	<Drivers>
 		<Options>
-			<ReuseDriverCache>true</ReuseDriverCache>
+			<ReuseDriverCache>false</ReuseDriverCache>
 			<ShowHidden>true</ShowHidden>
 		</Options>
 		<HwList>Hyper-V VM</HwList>
